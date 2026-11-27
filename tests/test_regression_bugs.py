@@ -97,7 +97,7 @@ BOOK_ALLOWED_ROLES = {
 
 @pytest.mark.regression
 @pytest.mark.bug_2026_08_24
-def test_no_cross_book_contamination(all_scripts, all_books):
+def test_no_cross_book_contamination(all_scripts, all_books, require_real_books):
     """回归: book A 的剧本不能含 book B 的角色/术语
 
     Bug 历史: 数学书 (book 27) 出现 '华生/福尔摩斯' 等 Holmes 角色
@@ -157,7 +157,7 @@ def test_no_cross_book_contamination(all_scripts, all_books):
 
 @pytest.mark.regression
 @pytest.mark.bug_2026_08_24
-def test_holmes_specific_characters(all_scripts, all_books):
+def test_holmes_specific_characters(all_scripts, all_books, require_real_books):
     """回归: 福尔摩斯 (book 24) 的剧本角色必须是 Holmes 系
 
     Bug 历史: 福尔摩斯剧本里出现数学书角色 (script 32)
@@ -189,7 +189,7 @@ def test_holmes_specific_characters(all_scripts, all_books):
 
 @pytest.mark.regression
 @pytest.mark.bug_2026_08_24
-def test_single_script_book_routing(db_cur, all_books):
+def test_single_script_book_routing(db_cur, all_books, require_real_books):
     """回归: 单剧本的书 (e.g., 数学/心流) 应该自动跳过步骤①选剧本
 
     Bug 历史: 旧版 modal 一锅端 (剧本 + 角色 + 开始 全堆)
@@ -288,7 +288,7 @@ def test_mcp_list_books_no_duplicates():
 # Bonus: 跨书数据统计 (辅助调试用)
 # ============================================================
 
-def test_stats_summary(db_cur):
+def test_stats_summary(db_cur, require_real_books):
     """辅助测试: 打印当前数据库状态"""
     from db import get_cursor
     with get_cursor() as cur:

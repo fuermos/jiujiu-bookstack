@@ -263,7 +263,7 @@ class TestSplitBookScripts:
 class TestIntegrationWithRealBook:
     """集成测试: 验证对真实数据的 pipeline 行为 (铲屎官 2026-08-25 钓定)"""
 
-    def test_book27_has_chunks(self):
+    def test_book27_has_chunks(self, require_real_books):
         """book 27 (神奇的数学) 应该已经有 chunks"""
         import db
         with db.get_cursor() as cur:
@@ -272,7 +272,7 @@ class TestIntegrationWithRealBook:
         assert n > 0, f"book 27 应该至少有 1 个 chunk, 实际 {n}"
         assert n >= 40, f"book 27 应该有 40+ chunks, 实际 {n}"
 
-    def test_book600_full_pipeline_outputs(self):
+    def test_book600_full_pipeline_outputs(self, require_real_books):
         """book 600 (显微镜下的大明) 是最近重跑过的, 应该有完整产物"""
         import db
         with db.get_cursor() as cur:
@@ -287,7 +287,7 @@ class TestIntegrationWithRealBook:
         assert row['has_summary'], "book 600 应该有 summary"
         assert row['total_scenes'] >= 0, f"book 600 total_scenes={row['total_scenes']}"
 
-    def test_fallback_returns_8_scenes(self):
+    def test_fallback_returns_8_scenes(self, require_real_books):
         """fallback 必须返回 8 个场景骨架 (match 实际剧本预期)"""
         from generate_script import _fallback_skeleton
         from llm_client import LLMClient
@@ -312,7 +312,7 @@ class TestIntegrationWithRealBook:
 class TestBooksTotalScenesConsistency:
     """铲屎官 2026-08-25: books.total_scenes 必须等于 game_scripts total_scenes 之和"""
 
-    def test_total_scenes_matches_scripts_sum(self):
+    def test_total_scenes_matches_scripts_sum(self, require_real_books):
         import db
         with db.get_cursor() as cur:
             cur.execute("""
@@ -364,7 +364,7 @@ class TestPipelineCompleteness:
                 missing.append(bid)
         assert not missing, f"book {missing} 缺 SKILL.md"
 
-    def test_all_books_have_summary_or_skip(self, db_pool):
+    def test_all_books_have_summary_or_skip(self, db_pool, require_real_books):
         """summary 可能还没生成（新书），只检测已完成的"""
         import db
         with db.get_cursor() as cur:
@@ -389,7 +389,7 @@ class TestPipelineCompleteness:
 class TestBooksGameTypeConsistency:
     """bug_2026_08_25_game_type_drift: 重 import chunks 后 books.game_type 不会自动同步"""
 
-    def test_game_type_matches_scripts(self):
+    def test_game_type_matches_scripts(self, require_real_books):
         import db
         with db.get_cursor() as cur:
             cur.execute("""

@@ -6,12 +6,10 @@
 - 错误信息要明确 (调用哪个模型、错码、详情、修复建议)
 - 支持根据模型 max_input_tokens 动态适配 prompt 大小
 """
-import os
 import sys
 import json
 import time
 import requests
-from typing import Optional
 
 from text_sanitize import sanitize
 

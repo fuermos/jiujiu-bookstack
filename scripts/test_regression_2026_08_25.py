@@ -9,7 +9,6 @@
 4. pipeline.py Step 5-6 没传 skill/mindmap 参数
 5. llm_client 无 retry + 错误信息笼统
 """
-import json
 import sys
 from pathlib import Path
 

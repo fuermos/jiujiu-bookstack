@@ -24,7 +24,7 @@
 import asyncio
 import json
 import argparse
-from typing import Optional, TypedDict, Annotated
+from typing import Optional, TypedDict
 from pathlib import Path
 
 # MCP client (stdio)

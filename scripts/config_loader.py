@@ -3,7 +3,6 @@
 import os
 import yaml
 from pathlib import Path
-from typing import Optional
 
 
 def load_config(path: str = 'config/config.yaml') -> dict:

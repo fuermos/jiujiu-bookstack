@@ -4,7 +4,6 @@
 输入: chunks + mindmap
 输出: skill-archive/books/{slug}/SKILL.md (+ cheatsheet/glossary/patterns/chapters)
 """
-import json
 import re
 from pathlib import Path
 from typing import Optional

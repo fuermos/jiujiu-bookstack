@@ -7,7 +7,6 @@
 3. 触发 new_sensitive 时二分定位未知词,自动加入词库
 """
 import json
-import re
 from pathlib import Path
 from datetime import datetime
 
