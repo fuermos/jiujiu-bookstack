@@ -8,8 +8,8 @@ for _p in (ROOT / "scripts", ROOT / "web"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-import text_sanitize
-from text_sanitize import sanitize, load_rules, add_to_word_library
+import text_sanitize  # noqa: E402  — 必须在 sys.path.insert 之后
+from text_sanitize import sanitize, load_rules, add_to_word_library  # noqa: E402
 
 
 def test_sanitize_replaces_known():

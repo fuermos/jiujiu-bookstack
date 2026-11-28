@@ -230,7 +230,8 @@ def test_token_persistence():
     Bug 历史: 刷页面就需要重登 (主人 2026-08-24)
     """
     # 1. user_manager 必须有 token 函数
-    from user_manager import issue_token, resolve_token, revoke_token
+    # noqa: F401  —— 这三个 import 本身就是断言（函数必须存在），故意不引用
+    from user_manager import issue_token, resolve_token, revoke_token  # noqa: F401
 
     # 2. web/app.py 必须 issue + resolve token
     web_app = (ROOT / "web" / "app.py").read_text(encoding="utf-8")

@@ -3,7 +3,6 @@
 import sys
 sys.path.insert(0, 'scripts')
 
-import pytest
 from llm_client import LLMClient
 
 
