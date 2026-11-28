@@ -43,9 +43,16 @@ class TestRootDefined:
         assert (ROOT / 'mindmaps').exists() or True  # 容器内 path 可能不同
 
     def test_pipeline_has_ROOT(self):
-        """split_book_scripts 通过 pipeline 间接调用, ROOT 必须可用"""
+        """split_book_scripts 通过 pipeline 间接调用, ROOT 必须可用
+
+        2026-11-28: 原来断言目录名必须是 'jiujiu-bookstack' 或 '/app' ——
+        换个 checkout 目录（比如 /tmp/ci）就直接挂。
+        改成断言「ROOT 确实指向项目根目录」，语义一样但跟路径无关。
+        """
         from generate_script import ROOT
-        assert str(ROOT).endswith('jiujiu-bookstack') or str(ROOT) == '/app'
+        assert ROOT.is_dir(), f'ROOT 应该是已存在的目录: {ROOT}'
+        assert (ROOT / 'scripts').is_dir(), f'ROOT 下应该有 scripts/: {ROOT}'
+        assert (ROOT / 'config').is_dir(), f'ROOT 下应该有 config/: {ROOT}'
 
 
 # ========== Bug 2: save_to_pg 必须 ON CONFLICT ==========

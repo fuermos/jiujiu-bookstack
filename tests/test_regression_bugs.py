@@ -261,9 +261,15 @@ def test_mcp_list_books_no_duplicates():
     from mcp.client.stdio import stdio_client
 
     async def go():
+        import os
         p = StdioServerParameters(
             command=sys.executable,
             args=[str(ROOT / "scripts" / "mcp_server.py")],
+            # 2026-11-28: MCP SDK 起子进程时只继承白名单环境变量，
+            # DB_HOST/DB_PORT/DB_PASSWORD/DB_NAME 全传不进去 →
+            # 子进程退回 config.example.yaml 的占位密码（your-password），必然连不上库。
+            # 显式把当前环境传下去。
+            env=dict(os.environ),
         )
         async with stdio_client(p) as (r, w):
             async with ClientSession(r, w) as session:

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """config_loader.py - 配置加载"""
 import os
+import sys
 import yaml
 from pathlib import Path
 
@@ -15,7 +16,10 @@ def load_config(path: str = 'config/config.yaml') -> dict:
         # fallback 到 example
         example = config_path.parent / 'config.example.yaml'
         if example.exists():
-            print(f'⚠️  {config_path} 不存在，使用 {example}')
+            # 2026-11-28: 必须打 stderr，不能打 stdout ——
+            # MCP server 用 stdio 走 JSON-RPC，stdout 里混进任何非协议内容，
+            # 客户端就解析失败（Invalid JSON），CI 空库环境必挂。
+            print(f'⚠️  {config_path} 不存在，使用 {example}', file=sys.stderr)
             config_path = example
         else:
             raise FileNotFoundError(f'找不到配置文件: {path}')
