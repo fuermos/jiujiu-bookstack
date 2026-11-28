@@ -223,12 +223,33 @@ class TestParseJsonWithRetry:
         cfg = load_config()
         db.init_pool(cfg['database'])
         llm = LLMClient(cfg['llm'])
-        # prompt 格式必须跟 generate_script_and_tts 里一致 (有 book_id": 数字)
-        user_prompt = '为《测试》生成 v2.1 剧本\n\n# 书本信息\n- ID: 27\n'
-        result = _fallback_skeleton('garbage', llm, user_prompt)
-        assert isinstance(result, dict)
-        assert 'scenes' in result
-        assert len(result['scenes']) > 0, "fallback 应该至少有 1 个场景"
+        # 2026-11-28: 原来依赖真实书 book 27 —— CI 空库下 fetchone() 返回 None 直接崩，
+        # 而且这个测试本身是 CI 里唯一没被 require_real_books 罩住的真实数据依赖。
+        # 现在自己插一条合成书 + 3 条 chunk，测完删掉 —— 任何环境都能真跑，不靠 skip。
+        book_id = 999901
+        try:
+            with db.get_cursor() as cur:
+                cur.execute(
+                    'INSERT INTO books (id, name, category) VALUES (%s, %s, %s) '
+                    'ON CONFLICT (id) DO NOTHING',
+                    (book_id, '__fallback_test_book__', 'test'),
+                )
+                for idx in range(3):
+                    cur.execute(
+                        'INSERT INTO chunks (book_id, chapter_index, chunk_text) '
+                        'VALUES (%s, %s, %s)',
+                        (book_id, idx, f'合成测试片段 {idx} —— 验证 fallback 骨架生成'),
+                    )
+            # prompt 格式必须跟 generate_script_and_tts 里一致 (有 book_id": 数字)
+            user_prompt = f'为《测试》生成 v2.1 剧本\n\n# 书本信息\n- ID: {book_id}\n'
+            result = _fallback_skeleton('garbage', llm, user_prompt)
+            assert isinstance(result, dict)
+            assert 'scenes' in result
+            assert len(result['scenes']) > 0, "fallback 应该至少有 1 个场景"
+        finally:
+            with db.get_cursor() as cur:
+                cur.execute('DELETE FROM chunks WHERE book_id = %s', (book_id,))
+                cur.execute('DELETE FROM books WHERE id = %s', (book_id,))
 
 
 # ========== Bug 8: split_book_scripts group_size ==========

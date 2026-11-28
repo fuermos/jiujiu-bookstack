@@ -314,7 +314,8 @@ class TestPipelineCompleteness:
     """铲屎官 2026-08-25 钓定: 每本入库的书必须 cover+SKILL+script+summary 都齐"""
 
     def test_all_books_have_cover(self):
-        import db, os
+        import os
+        import db
         with db.get_cursor() as cur:
             cur.execute("SELECT id, name, cover_url FROM books WHERE cover_url IS NOT NULL")
             books = cur.fetchall()
@@ -327,7 +328,8 @@ class TestPipelineCompleteness:
         assert not missing, f"cover 文件缺失: {missing}"
 
     def test_all_books_have_skill_md(self):
-        import db, os
+        import os
+        import db
         with db.get_cursor() as cur:
             cur.execute("SELECT id FROM books")
             ids = [r['id'] for r in cur.fetchall()]

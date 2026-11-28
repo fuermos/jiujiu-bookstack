@@ -13,8 +13,8 @@ from datetime import datetime
 ROOT = Path(__file__).parent.parent  # 铲屎官 2026-08-25 补: 之前改路径引入 ROOT 未定义 bug
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from db import get_cursor
-from llm_client import LLMClient
+from db import get_cursor  # noqa: E402  — 必须在 sys.path.insert 之后
+from llm_client import LLMClient  # noqa: E402
 
 
 def log(msg, level='INFO'):
@@ -73,7 +73,6 @@ def generate_script_and_tts(book_id: int, llm: LLMClient, force: bool = False,
             return existing
 
     book_name = get_book_name(book_id)
-    full_text = load_chunks_text(book_id, chapter_range=chapter_range)
 
     # ★ v3.0 (2026-08-24): 加载 book_meta (name + category) 给 enrich 用，避免跨书 IP 污染
     from db import get_cursor
@@ -394,7 +393,7 @@ def enrich_script_for_immersive(script_json: dict, book_meta: dict = None) -> di
                         cons_list.append(f"你选择了【{o_clean}】，剧情继续推进...")
                     q['consequences'] = cons_list
                 elif isinstance(cons, str):
-                    q['consequences'] = [cons] + [f"你选择了另一个选项，剧情继续推进..."] * 3
+                    q['consequences'] = [cons] + ["你选择了另一个选项，剧情继续推进..."] * 3
                 opts = q.get('options', [])
                 q['options'] = [
                     (o[3:].strip() if o[:2] in ('A.', 'B.', 'C.', 'D.', 'E.') and o[1:3].strip() == '.' else o)
@@ -446,7 +445,6 @@ def _try_repair_json(text: str) -> Optional[dict]:
 
 def parse_json_with_retry(text: str, llm: LLMClient, user_prompt: str, max_retries: int = 1) -> Optional[dict]:
     """尝试解析 JSON，失败时让 LLM 重写（最多 1 次），最后兜底生成骨架"""
-    import re
     for attempt in range(max_retries + 1):
         result = _try_repair_json(text)
         if result:
@@ -469,7 +467,9 @@ def _fallback_skeleton(text: str, llm: LLMClient, user_prompt: str) -> dict:
     from db import get_cursor
     with get_cursor(dict_cursor=True) as cur:
         cur.execute('SELECT name FROM books WHERE id = %s', (book_id,))
-        book_name = cur.fetchone()['name']
+        row = cur.fetchone()
+        # 2026-11-28: 原来直接 fetchone()['name'] —— 库里没这本书就 TypeError 崩掉
+        book_name = row['name'] if row else f'book {book_id}'
         cur.execute('SELECT chunk_text FROM chunks WHERE book_id = %s ORDER BY id LIMIT 8', (book_id,))
         chunks = [r['chunk_text'][:300] for r in cur.fetchall()]
     # 8 个场景的骨架

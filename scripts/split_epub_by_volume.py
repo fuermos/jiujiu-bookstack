@@ -86,7 +86,6 @@ def build_volume_epub(vol_key, chapters, output_path):
             f'    <item id="chap{i+1}" href="xhtml/chap{i+1}.xhtml" media-type="application/xhtml+xml"/>'
             for i in range(n)
         )
-        nav_items = ''
         toc_links = '\n'.join(f'    <li><a href="xhtml/chap{i+1}.xhtml">{c["title"] or f"Chapter {i+1}"}</a></li>' for i, c in enumerate(chapters))
 
         opf = f'''<?xml version="1.0" encoding="UTF-8"?>

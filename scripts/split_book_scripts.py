@@ -106,7 +106,7 @@ def main():
                 print(f'✅ script_id={sid}')
                 n_ok += 1
             else:
-                print(f'❌ 生成失败 (sid=None)')
+                print('❌ 生成失败 (sid=None)')
                 n_fail += 1
         except Exception as ex:
             print(f'❌ 异常: {ex}')

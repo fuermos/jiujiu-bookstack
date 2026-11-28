@@ -98,7 +98,7 @@ mermaid.initialize({{startOnLoad:true, theme:'{theme}', themeVariables:{{fontSiz
                 # fallback: 截整个 body
                 page.screenshot(path=str(output), full_page=True)
                 browser.close()
-                print(f'  ⚠️  fallback 到 full_page 截图')
+                print('  ⚠️  fallback 到 full_page 截图')
                 return True
     except Exception as e:
         print(f'  ❌ PNG 渲染失败: {e}')
@@ -135,7 +135,6 @@ def generate_mindmap(book_id: int, llm: LLMClient, force: bool = False, save_pg:
         print(f'  ❌ book={book_id} 无 chunks')
         return None
 
-    book_name = get_book_name(book_id)
     user_prompt = f'书籍内容:\n{full_text[:60000]}\n\n请生成 mermaid 思维导图源码。'
 
     print(f'  🧠 book={book_id} 生成 mindmap ...')
@@ -289,7 +288,7 @@ def extract_mermaid(llm_output: str) -> str:
 
 def mermaid_to_structure(mermaid: str) -> dict:
     """简化版: 把 mermaid 转 dict 结构"""
-    lines = [l for l in mermaid.split('\n') if l.strip()]
+    lines = [line for line in mermaid.split('\n') if line.strip()]
     structure = {'root': '', 'sections': {}}
     current_section = None
     for line in lines:

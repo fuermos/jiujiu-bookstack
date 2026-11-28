@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """test_text_sanitize.py - 敏词脱敏测试"""
 import sys
-sys.path.insert(0, 'scripts')
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
+for _p in (ROOT / "scripts", ROOT / "web"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+import text_sanitize
 from text_sanitize import sanitize, load_rules, add_to_word_library
 
 
@@ -31,25 +37,32 @@ def test_load_rules():
     print(f'✅ test_load_rules (loaded {len(rules)} rules)')
 
 
-def test_add_to_word_library():
-    """加词库 (临时测试, 加完清理)"""
+def test_add_to_word_library(tmp_path, monkeypatch):
+    """加词库 —— 用临时词库文件，不碰仓库里被 git 跟踪的 config/sensitive_words.json
+
+    2026-11-28 改：原来直接改仓库里的 config/sensitive_words.json（git 跟踪文件），
+    后果是：① 跑一次测试就把工作区弄脏；② 只读挂载环境（docker :ro）直接报
+    Read-only file system；③ 测试失败时词库残留脏数据。
+    现在 monkeypatch 掉路径，测试自给自足。
+    """
     import json
+
+    words_path = tmp_path / 'sensitive_words.json'
+    words_path.write_text(
+        json.dumps({'words': []}, ensure_ascii=False, indent=2), encoding='utf-8'
+    )
+    monkeypatch.setattr(text_sanitize, 'WORDS_PATH', words_path)
+    monkeypatch.setattr(text_sanitize, 'DISCOVER_LOG', tmp_path / 'discoveries.log')
+
     test_word = '__test_word__'
     add_to_word_library(test_word, '__replace__')
     rules = load_rules()
-    assert any(test_word in p for p, _ in rules), '加词应生效'
+    assert any(test_word in pattern for pattern, _ in rules), '加词应生效'
     print('✅ test_add_to_word_library')
-
-    # 清理
-    from text_sanitize import WORDS_PATH
-    data = json.loads(WORDS_PATH.read_text(encoding='utf-8'))
-    data['words'] = [w for w in data['words'] if w['pattern'] != test_word]
-    WORDS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
 
 
 if __name__ == '__main__':
     test_sanitize_replaces_known()
     test_sanitize_keeps_clean()
     test_load_rules()
-    test_add_to_word_library()
     print('\n🎉 all tests passed!')

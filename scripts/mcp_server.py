@@ -333,7 +333,6 @@ async def _handle_list_tools(*args) -> ListToolsResult:
     """MCP 2.0 SDK 调用时传 (ctx, params)，但模块级函数会被当作 method 调用
     传 (self, ctx, params) 或 (ctx, params) 或仅 (params)。
     只取最后一个参数是 params。"""
-    params = args[-1] if args else None
     return ListToolsResult(tools=TOOLS)
 
 

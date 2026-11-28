@@ -1,0 +1,20 @@
+# ruff 配置 —— 把 lint 契约钉在仓库里，别跟着 ruff 版本的默认值漂移
+#
+# 背景（2026-11-28）：CI 里写的是 `ruff check scripts/ agent/`，依赖的是**工具默认值**。
+# ruff 0.17.6 的默认规则集比历史版本宽得多（I/UP/BLE/EXE/S/SIM/C4 全开），
+# scripts/ + agent/ 一口气报 131 个问题 —— 而仓库代码一行没改。
+# 也就是说：只要 ruff 升个版本，CI 就会毫无征兆地变红，且没人知道该改什么。
+#
+# 这里显式声明规则集 = ruff 的经典默认（pycodestyle 错误 + pyflakes）：
+#   E4  import 位置/格式   E7  语句风格   E9  运行时/语法错误   F  pyflakes
+# 覆盖真问题：语法错、未定义名、未使用的 import/变量、缩进、逗号……
+# 不含风格类（import 排序、Optional → X | None），避免制造大而无用的噪音 diff。
+#
+# CI 里用 `ruff check --config ruff.toml` 显式指定，不依赖目录自动发现。
+# 改规则集请连同本文件一起提交 —— 契约变更要留痕。
+
+target-version = "py310"
+line-length = 120
+
+[lint]
+select = ["E4", "E7", "E9", "F"]

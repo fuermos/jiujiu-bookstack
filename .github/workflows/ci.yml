@@ -31,6 +31,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # 密钥扫描要扫全历史 —— 默认浅克隆拿不到历史 blob
+          fetch-depth: 0
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
@@ -47,7 +50,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest pytest-asyncio pytest-timeout
+          pip install "pytest>=8.0,<10" pytest-asyncio "pytest-timeout>=2.3"
 
       - name: Initialize test DB
         env:
@@ -55,7 +58,7 @@ jobs:
         run: |
           psql -h localhost -p 15433 -U admin -d jiujiu_mind_test -f config/init_db.sql
 
-      - name: Lint
+      - name: Compile check
         run: |
           python -m py_compile scripts/*.py
           python -m py_compile agent/*.py
@@ -77,5 +80,19 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
-      - run: pip install ruff
-      - run: ruff check scripts/ agent/
+      - name: Install ruff (版本钉死 —— lint 契约跟仓库走，不跟工具默认值走)
+        run: pip install ruff==0.17.6
+      - name: Lint
+        run: ruff check --config ruff.toml scripts/ agent/
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: 密钥泄露扫描（工作区 + git 全历史）
+        run: python scripts/scan_secrets.py

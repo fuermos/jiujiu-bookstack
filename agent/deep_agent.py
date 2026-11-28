@@ -324,7 +324,7 @@ class ScriptKillerAgent:
         # 总结
         total_score = sum(r['score'] for r in self.state['player_history']) / max(1, len(self.state['player_history']))
         print(f'\n{"="*60}')
-        print(f'🏁 剧本完成!')
+        print('🏁 剧本完成!')
         print(f'   总分: {total_score:.1f}/100')
         print(f'   回答数: {len(self.state["player_history"])}')
         print(f'{"="*60}')

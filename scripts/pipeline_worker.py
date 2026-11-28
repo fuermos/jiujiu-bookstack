@@ -27,8 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from db import init_pool, get_cursor
-from config_loader import load_config
+from db import init_pool, get_cursor  # noqa: E402  — 必须在 sys.path.insert 之后
+from config_loader import load_config  # noqa: E402
 
 STALE_MINUTES = 30  # running 超过 30 分钟认为死掉了
 
@@ -192,7 +192,8 @@ def main():
                 break
             except Exception as e:
                 print(f'❌ worker_loop error: {e}', file=sys.stderr, flush=True)
-                import traceback; traceback.print_exc()
+                import traceback
+                traceback.print_exc()
                 time.sleep(30)
     else:
         # 单次模式 (cron 用)
