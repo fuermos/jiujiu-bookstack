@@ -63,6 +63,9 @@ jobs:
           python -m py_compile scripts/*.py
           python -m py_compile agent/*.py
 
+      - name: Test layout gate (防止孤儿测试文件)
+        run: python scripts/check_test_layout.py
+
       - name: Test
         env:
           DB_HOST: localhost
@@ -83,7 +86,7 @@ jobs:
       - name: Install ruff (版本钉死 —— lint 契约跟仓库走，不跟工具默认值走)
         run: pip install ruff==0.17.6
       - name: Lint
-        run: ruff check --config ruff.toml scripts/ agent/
+        run: ruff check --config ruff.toml scripts/ agent/ tests/
 
   secret-scan:
     runs-on: ubuntu-latest
