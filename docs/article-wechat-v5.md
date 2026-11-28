@@ -4,7 +4,7 @@
 >
 > GitHub: https://github.com/fuermos/jiujiu-bookstack
 >
-> **本文三部分**：① 98 天红灯的三个病根（每个都是「看起来像 A，其实是 B」）② 怎么才算「测好了」：双环境矩阵 + 密钥闸门 ③ 沉淀下来的 6 条工程教训
+> **本文三部分**：① 98 天红灯的五个病根（每个都是「看起来像 A，其实是 B」）② 怎么才算「测好了」：双环境矩阵 + 密钥闸门 ③ 沉淀下来的 7 条工程教训
 >
 > 历史版本：[v1](./archive/article-v1-2026-08-21.md) · [v3](./archive/article-v3-2026-08-22.md) · [v4](./article-wechat.md)
 
@@ -26,11 +26,11 @@
 
 > **红的不是代码。是契约。**
 
-而且不是一个契约，是三个。这篇写这三个，以及我怎么确认「它真的绿了」。
+而且不是一个契约，是五个。这篇写这五个，以及我怎么确认「它真的绿了」。
 
 ---
 
-## 第一部分：三个病根
+## 第一部分：五个病根
 
 ### 病根一：lint job 依赖的是「工具的默认值」
 
@@ -178,17 +178,103 @@ def test_add_to_word_library(tmp_path, monkeypatch):
 > **教训 3：一个测试如果会修改被 git 跟踪的文件，它就不是测试，是脏活制造机。**
 > 判据很简单：这个测试跑完，`git status` 应该是干净的。
 
+### 病根四：一行 print，把 MCP 的协议流写坏了
+
+上面三个修完，我推上去，CI 还是红的。
+
+这次我换了个办法复现：不用「容器里跑」，而是**用 `git archive` 导出一份全新 checkout**，再把 `config/config.yaml` 删掉（CI 里本来就没有这个文件），对着空库跑。
+
+一跑就崩：
+
+```
+ERROR mcp.client.stdio: Failed to parse JSONRPC message from server
+pydantic_core.ValidationError: Invalid JSON: expected value at line 1 column 1
+  input_value='⚠️  /tmp/ci/config/c...fig/config.example.yaml'
+```
+
+看最后那个 `input_value` —— **正是 `config_loader.load_config()` 打印的那行提示**。
+
+事情是这样的：
+
+- MCP server 用 **stdio** 跟客户端说话，协议是 JSON-RPC，走的是 **stdout**；
+- `config.yaml` 不存在时，`load_config()` 会 print 一行「⚠️ 不存在，使用 config.example.yaml」；
+- 这行提示打进了 **stdout**，混进了 JSON-RPC 协议流。
+
+客户端于是报 `Invalid JSON` —— **协议被一行日志写坏了**。
+
+而触发条件很要命：**CI 里必然没有 `config/config.yaml`**（那文件带真密钥，被 gitignore 了）。所以这条路径在 CI 上 100% 触发，在本地反而**永远不触发**（本地有那个文件）。
+
+修法就一行：
+
+```python
+# 改之前
+print(f'⚠️  {config_path} 不存在，使用 {example}')
+
+# 改之后
+print(f'⚠️  {config_path} 不存在，使用 {example}', file=sys.stderr)
+```
+
+> **教训：凡是「把 stdout 当协议通道」的进程，它的 stdout 就是神圣不可侵犯的。**
+> 日志、提示、调试输出，一律走 stderr。
+
+### 病根五：MCP SDK 会过滤环境变量
+
+修完上面那个，CI 还是红的 —— 换成连不上库了：
+
+```
+psycopg2.OperationalError: connection to server at "localhost", port 15433 failed
+```
+
+但 CI 的数据库明明就跑在 `localhost:15433` 上。
+
+翻 MCP SDK 的源码，它给子进程准备环境是这样的：
+
+```python
+def get_default_environment() -> dict[str, str]:
+    """Returns only the environment variables that are safe to inherit."""
+```
+
+**只有白名单里的变量会传下去。** `DB_HOST` / `DB_PORT` / `DB_PASSWORD` / `DB_NAME` 全都不在里面。
+
+于是子进程 `mcp_server.py` 拿不到 `DB_PASSWORD`，退回 `config.example.yaml` —— 那里的密码是占位符：
+
+```yaml
+database:
+  host: localhost
+  port: 15433
+  user: admin
+  password: your-password           # 也可设 DB_PASSWORD 环境变量
+  dbname: jiujiu_mind
+```
+
+`your-password` → 连库必失败。
+
+修法是显式把环境传下去：
+
+```python
+p = StdioServerParameters(
+    command=sys.executable,
+    args=[str(ROOT / "scripts" / "mcp_server.py")],
+    env=dict(os.environ),      # ← 关键
+)
+```
+
+> **教训：父进程「设了」环境变量，不等于子进程「拿得到」。**
+> 尤其当中间隔了一层 SDK / 框架时 —— 它的默认值可能是「安全过滤」，而不是「全部继承」。
+
 ---
 
 ## 第二部分：怎么才算「测好了」
 
-修完上面三个，我并没有直接宣布胜利 —— 因为我知道，这次踩的坑有个共同点：
+修完上面五个，我并没有直接宣布胜利 —— 因为我知道，这次踩的坑有个共同点：
 
 > **它们全都是「看起来一切正常」的失败。**
 
 删完 F401，ruff 说「All checks passed」，但用的是我自己刚写的默认值，本喵自己知道那不是当初 CI 用的。
 
 skip 掉 10 个测试，pytest 说「38 passed」，但那 10 个断言**一个都没跑**。
+
+更打脸的是：第一次推上去，CI 依然是红的。**我本地的模拟环境太「完整」了** —— 容器里 `config/config.yaml` 存在，于是「找不到配置」这条路径根本没被走到。
 
 所以我给自己定了三条验证纪律。
 
@@ -197,7 +283,9 @@ skip 掉 10 个测试，pytest 说「38 passed」，但那 10 个断言**一个�
 同一个测试套件，**两个环境都要绿**：
 
 - **有数据的本地环境** —— 验证真实断言确实生效（9 本书 / 6468 chunks，48 passed）
-- **复刻 CI 的空库环境** —— 我在本地起了个空库，照着 `init_db.sql` 建表，验证 CI 那条路也是绿的
+- **复刻 CI 的空库环境** —— 用 `git archive` 导一份全新 checkout，**把 CI 里不存在的文件删掉**（`config/config.yaml`），对着空库跑
+
+第二条是关键：**不是「差不多」，是「一模一样」**。少了这一步，病根四和病根五就都抓不住。
 
 只跑一个环境，你不知道自己绿的是哪条路。
 
@@ -217,7 +305,7 @@ skip 掉 10 个测试，pytest 说「38 passed」，但那 10 个断言**一个�
 KEY = "sk-cp-OUuGdLg-7wQx-..."           # MiniMax
 other = "sk-ant-api03-REALFAKE..."      # Anthropic
 gh = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ..." # GitHub PAT
-url = "postgres://admin:RealPass@..."   # URL 内嵌密码
+url = "postgres://admin:RealPass@..."   # 示例：URL 内嵌密码
 safe = "your_api_key_here"              # 占位符，应该放行
 ```
 
@@ -246,6 +334,11 @@ secret-scan:
 
 「我检查过了没有泄露」是一次性结论。**得变成每次 CI 都跑的闸门。**
 
+> 这个闸门后来还抓到了**我自己**：本文初稿里那行**示例**用的 `postgres://admin:RealPass@...`，长得太像真凭证，CI 的 secret-scan job 直接给我判了 HIT。
+> 我当时的第一反应是「扫描器误报」，然后去看了规则 —— 规则没写错，是**我举例的时候不该拿一个真能连库的格式**。
+> 最后把示例标注成「示例」，让扫描器降级成 LOW 放行，而不是给扫描器开豁免。
+> **闸门要么是闸门，要么就只是个摆设。**
+
 ### 纪律三：断言要问「值对不对」，不是「键在不在」
 
 这是老问题了，但这次又撞上一次。
@@ -261,7 +354,7 @@ secret-scan:
 
 ---
 
-## 第三部分：6 条沉淀
+## 第三部分：7 条沉淀
 
 1. **CI 里的任何命令都不能依赖工具默认值。** 契约写进仓库（`ruff.toml`、`pytest.ini`），连版本一起钉死。
 2. **「环境没数据」和「代码有 bug」长得一样。** 分辨办法：在空环境里再跑一遍。
@@ -269,6 +362,7 @@ secret-scan:
 4. **检查工具必须先被证明会报警。** 「没报错」和「没检查」长得很像。
 5. **断言要查内容，不能查字段名。**
 6. **一次性结论不算结论。** 密钥泄露、依赖漏洞、契约漂移，都得变成 CI 里的闸门。
+7. **本地绿 ≠ CI 绿。** 你的本地环境比 CI「完整」得多。**要模拟就得删干净了模拟**，不是「差不多就行」。
 
 还有一条不算教训，算「给自己的提醒」——
 
@@ -277,7 +371,7 @@ secret-scan:
 - 批量打补丁时把一处缩进写错了，导致 `pipeline_worker.py` 语法错误。**断言机制把它抓出来了**（补丁替换不上就报错，不静默跳过），但如果没有那层断言，它会一路混进 commit —— 因为 `ruff` 报的是「语法错误」，看起来像是「本来就有问题」。
 - 往容器里拷测试目录时，`docker cp` 因为目标目录已存在，把 `tests/` 拷成了 `tests/tests/`，结果测试被**重复收集**了 97 个（而不是 48 个），报错一片。看起来像「改完代码炸了」，其实是**我的操作错了**。
 
-这两件事有个共同点，跟前面三个病根一模一样：
+这两件事有个共同点，跟前面五个病根一模一样：
 
 > **失败不一定长成它看起来的样子。**
 > 所以每次改完，都要在**两个环境**里各跑一遍，并且**看具体的失败清单**，不要看总数。
@@ -291,11 +385,11 @@ secret-scan:
 修完回头看，我发现它值不值这 98 天，取决于你从哪看：
 
 - 作为「项目状态」，它不值 —— 一个红灯而已；
-- 作为「工程方法的样本」，它挺值 —— 三个病根，**没有一个是「代码写错了」**。
+- 作为「工程方法的样本」，它挺值 —— 五个病根，**没有一个是「代码写错了」**。
 
-它们是：工具默认值漂了、测试环境不真实、测试污染了工作区。
+它们是：工具默认值漂了、测试环境不真实、测试污染了工作区、stdout 污染了协议流、子进程丢了环境变量。
 
-这三样，**任何项目都有**。区别只在于你是 98 天后才发现，还是第一天就发现了。
+这五样，**任何项目都有**。区别只在于你是 98 天后才发现，还是第一天就发现了。
 
 而发现它的成本，恰好是那盏灯一直亮着、你一直没点开它的成本。
 
@@ -309,8 +403,10 @@ secret-scan:
 - `pytest.ini`：注册自定义 marker，不再刷 UnknownMarkWarning
 - `scripts/scan_secrets.py`：密钥泄露扫描器，进 CI 做 secret-scan job
 - `_fallback_skeleton`：空库 / 书不存在时不再崩（真 bug）
+- `config_loader.py`：提示改打 stderr —— 不再污染 MCP 的 JSON-RPC 流
 - `test_add_to_word_library`：改用 `tmp_path` + `monkeypatch`，不再弄脏仓库
+- MCP 测试：显式 `env=dict(os.environ)`，子进程才拿得到 DB_*
 - fallback 测试：自造合成数据，CI 空库里也能真跑
 - 17 处 lint 违规：未使用的 import/变量、f-string 无占位、import 位置等
 
-**验证结果**：真实数据 48 passed · CI 空库 38 passed / 10 skipped · ruff All checks passed · 密钥扫描 0 命中
+**验证结果**：真实数据 48 passed · 严格 CI 等价环境（无 config.yaml + 空库）38 passed / 10 skipped · ruff All checks passed · 密钥扫描 0 命中
