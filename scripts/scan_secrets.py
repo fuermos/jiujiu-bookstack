@@ -77,6 +77,22 @@ def classify(value):
     return "HIT"
 
 
+def looks_masked(line):
+    """这一行里的凭证形状是不是「被打码过的示例」？
+
+    2026-11-28 加这条规则的原因：secret-scan 扫的是**全历史**，
+    而文档里的教学示例（postgres://admin:RealPass@...）长得太像真凭证。
+    真泄露的凭证是**完整**的 —— 完整的东西不会带 ... / xxx / *** / <...>。
+    带这些标记的判定为示例，降级成 LOW 放行（仍会出现在报告里，可审计）。
+
+    注意：只对非硬规则降级。private_key 这类硬规则不给豁免。
+    """
+    for marker in ("...", "\u2026", "xxx", "***", "<\u4f60\u7684", "<your"):
+        if marker in line:
+            return True
+    return False
+
+
 def scan_text(name, text, results):
     for lineno, line in enumerate(text.splitlines(), 1):
         snippet = line.strip()[:200]
@@ -88,6 +104,8 @@ def scan_text(name, text, results):
                 if severity == "PLACEHOLDER":
                     continue
                 if severity == "HIT" and rule not in HARD_RULES and LOW_RISK_CONTEXT.search(line):
+                    severity = "LOW"
+                if severity == "HIT" and rule not in HARD_RULES and looks_masked(line):
                     severity = "LOW"
                 results.append({
                     "file": name,
